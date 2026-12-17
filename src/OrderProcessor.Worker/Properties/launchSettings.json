@@ -1,0 +1,15 @@
+﻿{
+  "profiles": {
+    "OrderProcessor.Worker": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "environmentVariables": {
+        "DOTNET_ENVIRONMENT": "Development",
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "GCP_PROJECT_ID": "local-enterprise-project",
+        "PUBSUB_EMULATOR_HOST": "localhost:8085",
+        "SPANNER_EMULATOR_HOST": "localhost:9010"
+      }
+    }
+  }
+}

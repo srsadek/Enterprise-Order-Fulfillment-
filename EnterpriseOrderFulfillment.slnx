@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".dockerignore" />
+    <File Path="docker-compose.yml" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/EmulatorProvisioner/EmulatorProvisioner.csproj" />
+    <Project Path="src/InventoryReservation.Worker/InventoryReservation.Worker.csproj" />
+    <Project Path="src/OrderIngest.Api/OrderIngest.Api.csproj" />
+    <Project Path="src/OrderProcessor.Worker/OrderProcessor.Worker.csproj" />
+    <Project Path="src/Shared.Contracts/Shared.Contracts.csproj" />
+    <Project Path="src/Shared.Data/Shared.Data.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OrderFulfillment.UnitTests/OrderFulfillment.UnitTests.csproj" />
+  </Folder>
+</Solution>

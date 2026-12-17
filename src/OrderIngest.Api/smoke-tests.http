@@ -1,0 +1,81 @@
+@baseUrl = http://127.0.0.1:5000
+
+### 1. Health Check (Verify API is reachable)
+GET {{baseUrl}}/health
+
+###
+
+### 2. Happy Path: Submit a Valid Enterprise Order (202 Accepted -> ORDER_CREATED -> INVENTORY_RESERVED)
+# Uses seeded inventory: SKU-FLASH-001 in US-EAST (50 available)
+# @name createHappyOrder
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+X-Correlation-ID: test-happy-001
+
+{
+  "customerId": "CUST-9001",
+  "customerEmail": "architect@enterprise.io",
+  "customerTier": "ENTERPRISE",
+  "paymentMethod": "WIRE_TRANSFER",
+  "currency": "USD",
+  "address": {
+    "street": "100 Cloud Way",
+    "city": "New York",
+    "state": "NY",
+    "postalCode": "10001",
+    "country": "USA"
+  },
+  "items": [
+    {
+      "sku": "SKU-FLASH-001",
+      "productName": "Limited Edition Mechanical Keyboard",
+      "quantity": 2,
+      "unitPrice": 150.00,
+      "preferredWarehouseRegion": "US-EAST"
+    }
+  ]
+}
+
+###
+
+### 3. Query Order Status & Reservations (replace with orderId returned from step 2)
+@happyOrderId = {{createHappyOrder.response.body.$.orderId}}
+GET {{baseUrl}}/api/orders/{{happyOrderId}}
+
+###
+
+### 4. Backorder Path: Request More Stock Than Available (SKU-FLASH-002 in US-WEST has 25 available)
+# @name createBackorder
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+X-Correlation-ID: test-backorder-002
+
+{
+  "customerId": "CUST-9002",
+  "customerEmail": "ops@enterprise.io",
+  "customerTier": "STANDARD",
+  "paymentMethod": "CREDIT_CARD",
+  "currency": "USD",
+  "address": {
+    "street": "500 Server Ave",
+    "city": "San Francisco",
+    "state": "CA",
+    "postalCode": "94105",
+    "country": "USA"
+  },
+  "items": [
+    {
+      "sku": "SKU-FLASH-002",
+      "productName": "4K OLED Gaming Monitor",
+      "quantity": 30,
+      "unitPrice": 899.99,
+      "preferredWarehouseRegion": "US-WEST"
+    }
+  ]
+}
+
+###
+
+### 5. Query Backordered Order Status
+@backorderId = {{createBackorder.response.body.$.orderId}}
+GET {{baseUrl}}/api/orders/{{backorderId}}

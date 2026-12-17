@@ -1,0 +1,72 @@
+services:
+  pubsub-emulator:
+    image: google/cloud-sdk:emulators
+    command: gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=local-enterprise-project
+
+    ports:
+      - "8085:8085"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8085"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  spanner-emulator:
+    image: gcr.io/cloud-spanner-emulator/emulator:latest
+    ports:
+      - "9010:9010" # gRPC port used by .NET Spanner SDK
+      - "9020:9020" # REST port
+
+  emulator-provisioner:
+    build:
+      context: .
+      dockerfile: src/EmulatorProvisioner/Dockerfile
+    environment:
+      - GCP_PROJECT_ID=local-enterprise-project
+      - PUBSUB_EMULATOR_HOST=pubsub-emulator:8085
+      - SPANNER_EMULATOR_HOST=spanner-emulator:9010
+    depends_on:
+      pubsub-emulator:
+        condition: service_healthy
+      spanner-emulator:
+        condition: service_started
+
+
+  order-ingest-api:
+    build:
+      context: .
+      dockerfile: src/OrderIngest.Api/Dockerfile
+    ports:
+      - "5000:8080"
+    environment:
+      - ASPNETCORE_URLS=http://+:8080
+      - GCP_PROJECT_ID=local-enterprise-project
+      - PUBSUB_EMULATOR_HOST=pubsub-emulator:8085
+      - SPANNER_EMULATOR_HOST=spanner-emulator:9010
+    depends_on:
+      emulator-provisioner:
+        condition: service_completed_successfully
+
+  order-processor-worker:
+    build:
+      context: .
+      dockerfile: src/OrderProcessor.Worker/Dockerfile
+    environment:
+      - GCP_PROJECT_ID=local-enterprise-project
+      - PUBSUB_EMULATOR_HOST=pubsub-emulator:8085
+      - SPANNER_EMULATOR_HOST=spanner-emulator:9010
+    depends_on:
+      emulator-provisioner:
+        condition: service_completed_successfully
+
+  inventory-reservation-worker:
+    build:
+      context: .
+      dockerfile: src/InventoryReservation.Worker/Dockerfile
+    environment:
+      - GCP_PROJECT_ID=local-enterprise-project
+      - PUBSUB_EMULATOR_HOST=pubsub-emulator:8085
+      - SPANNER_EMULATOR_HOST=spanner-emulator:9010
+    depends_on:
+      emulator-provisioner:
+        condition: service_completed_successfully

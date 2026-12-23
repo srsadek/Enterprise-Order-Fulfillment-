@@ -1,4 +1,5 @@
 ﻿using Google.Cloud.PubSub.V1;
+using Grpc.Core;
 using OrderProcessor.Worker.Repositories;
 using Shared.Contracts.Events;
 using System;
@@ -25,15 +26,13 @@ namespace OrderProcessor.Worker.Services
                 orderEvent = JsonSerializer.Deserialize<OrderSubmittedEvent>(rawPayload);
                 if (orderEvent is null || orderEvent.Items.Count == 0 || orderEvent.TotalAmount <= 0)
                 {
-                    await RouteToDlqAsync(orderId, correlationId, "Invalid or incomplete order payload.", rawPayload);
-                    return SubscriberClient.Reply.Ack;
+                    return await TryRouteToDlqAndAckAsync(orderId, correlationId, "Invalid or incomplete order payload.", rawPayload);
                 }
             }
             catch (JsonException ex)
             {
                 logger.LogWarning(ex, "Malformed JSON received [CorrelationId: {CorrelationId}]", correlationId);
-                await RouteToDlqAsync(orderId, correlationId, $"JSON deserialization error: {ex.Message}", rawPayload);
-                return SubscriberClient.Reply.Ack;
+                return await TryRouteToDlqAndAckAsync(orderId, correlationId, $"JSON deserialization error: {ex.Message}", rawPayload);
             }
 
             // Persist atomically to Cloud Spanner
@@ -55,7 +54,18 @@ namespace OrderProcessor.Worker.Services
                 Items: orderEvent.Items,
                 ConfirmedAtUtc: DateTime.UtcNow);
 
-            await eventPublisher.PublishConfirmedAsync(confirmedEvent);
+            try
+            {
+                await eventPublisher.PublishConfirmedAsync(confirmedEvent);
+            }
+            catch (RpcException ex)
+            {
+                logger.LogError(
+                    ex,
+                    "Failed to publish OrderConfirmedEvent; nacking message for retry [OrderId: {OrderId}, CorrelationId: {CorrelationId}, GrpcStatus: {StatusCode}]",
+                    orderEvent.OrderId, orderEvent.CorrelationId, ex.StatusCode);
+                return SubscriberClient.Reply.Nack;
+            }
 
             logger.LogInformation("Order persisted and confirmed [OrderId: {OrderId}, CorrelationId: {CorrelationId}]",
                 orderEvent.OrderId, orderEvent.CorrelationId);
@@ -63,7 +73,8 @@ namespace OrderProcessor.Worker.Services
             return SubscriberClient.Reply.Ack;
         }
 
-        private async Task RouteToDlqAsync(string orderId, string correlationId, string reason, string rawPayload)
+        private async Task<SubscriberClient.Reply> TryRouteToDlqAndAckAsync(
+            string orderId, string correlationId, string reason, string rawPayload)
         {
             logger.LogWarning("Routing message to DLQ [OrderId: {OrderId}, CorrelationId: {CorrelationId}]: {Reason}",
                 orderId, correlationId, reason);
@@ -75,7 +86,19 @@ namespace OrderProcessor.Worker.Services
                 RawPayload: rawPayload,
                 RejectedAtUtc: DateTime.UtcNow);
 
-            await eventPublisher.PublishToDlqAsync(rejectedEvent);
+            try
+            {
+                await eventPublisher.PublishToDlqAsync(rejectedEvent);
+                return SubscriberClient.Reply.Ack;
+            }
+            catch (RpcException ex)
+            {
+                logger.LogError(
+                    ex,
+                    "Failed to publish OrderRejectedEvent to DLQ; nacking message for retry [OrderId: {OrderId}, CorrelationId: {CorrelationId}, GrpcStatus: {StatusCode}]",
+                    orderId, correlationId, ex.StatusCode);
+                return SubscriberClient.Reply.Nack;
+            }
         }
     }
 }

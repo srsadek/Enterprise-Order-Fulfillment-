@@ -1,3 +1,5 @@
+[![CI](https://github.com)](https://github.com)
+
 # Enterprise Order Fulfillment — Event-Driven .NET & GCP Quality Engineering Showcase
 
 A self-contained, event-driven `.NET 11` microservices system demonstrating **distributed order fulfillment choreography**, **transactional data consistency**, and **reproducible local cloud emulation** using **Google Cloud Pub/Sub** and **Cloud Spanner**—designed to run 100% locally via Docker Compose with zero cloud credentials.

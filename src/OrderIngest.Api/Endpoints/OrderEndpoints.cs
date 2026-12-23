@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Grpc.Core;
+using Microsoft.AspNetCore.Mvc;
 using OrderIngest.Api.Repositories;
 using OrderIngest.Api.Responses;
 using OrderIngest.Api.Services;
@@ -43,7 +44,31 @@ public static class OrderEndpoints
         }
 
         var submittedEvent = enrichmentService.CreateSubmittedEvent(request, correlationId);
-        var messageId = await publisher.PublishOrderSubmittedAsync(submittedEvent, cancellationToken);
+
+        string messageId;
+        try
+        {
+            messageId = await publisher.PublishOrderSubmittedAsync(submittedEvent, cancellationToken);
+        }
+        catch (RpcException ex)
+        {
+            logger.LogError(
+                ex,
+                "Failed to publish OrderSubmittedEvent [OrderId: {OrderId}, CorrelationId: {CorrelationId}, GrpcStatus: {StatusCode}]",
+                submittedEvent.OrderId, correlationId, ex.StatusCode);
+
+            httpContext.Response.Headers["X-Correlation-ID"] = correlationId;
+
+            return Results.Json(
+                new
+                {
+                    orderId = submittedEvent.OrderId,
+                    correlationId,
+                    status = "SERVICE_UNAVAILABLE",
+                    error = "Order messaging service is temporarily unavailable. Please retry your request shortly."
+                },
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
 
         logger.LogInformation(
             "Published OrderSubmittedEvent [OrderId: {OrderId}, CorrelationId: {CorrelationId}, PubSubMessageId: {MessageId}]",

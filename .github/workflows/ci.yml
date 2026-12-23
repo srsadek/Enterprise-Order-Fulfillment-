@@ -1,0 +1,53 @@
+name: Enterprise Order Fullfillment CI Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_VERSION: '11.0.x'
+  DOTNET_QUALITY: 'ga' # Switch to 'preview' if runner throws SDK not found
+  SOLUTION_PATH: './EnterpriseOrderFulfillment.slnx'
+  COMPOSE_FILE: './docker-compose.yml'
+  BUILD_CONFIGURATION: 'Release'
+
+jobs:
+  build-test-docker:
+    name: Build, Unit Test & Verify Containers
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET ${{ env.DOTNET_VERSION }}
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+          dotnet-quality: ${{ env.DOTNET_QUALITY }}
+
+      - name: Restore Dependencies
+        run: dotnet restore "${{ env.SOLUTION_PATH }}"
+
+      - name: Build Solution
+        run: >
+          dotnet build "${{ env.SOLUTION_PATH }}"
+          --no-restore
+          --configuration ${{ env.BUILD_CONFIGURATION }}
+
+      - name: Run Unit Tests
+        run: >
+          dotnet test "${{ env.SOLUTION_PATH }}"
+          --no-build
+          --configuration ${{ env.BUILD_CONFIGURATION }}
+          --verbosity normal
+
+      - name: Verify All Docker Compose Images Build
+        run: docker compose -f "${{ env.COMPOSE_FILE }}" build

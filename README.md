@@ -1,4 +1,4 @@
-[![CI](https://github.com)](https://github.com)
+[![Enterprise Order Fulfillment CI Pipeline](https://github.com/srsadek/Enterprise-Order-Fulfillment-/actions/workflows/ci.yml/badge.svg)](https://github.com/srsadek/Enterprise-Order-Fulfillment-/actions/workflows/ci.yml)
 
 # Enterprise Order Fulfillment — Event-Driven .NET & GCP Quality Engineering Showcase
 
